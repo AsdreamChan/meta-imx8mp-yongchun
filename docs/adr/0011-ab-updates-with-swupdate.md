@@ -266,6 +266,7 @@ Not yet done:
 - **SSH host keys and the machine ID** are generated anew after each update,
   because they live in the root file system; `ssh` clients see a changed host
   key. They belong on the data partition with the read-only root.
+  (2026-11-27: they now live there, in the `/etc` overlay of ADR-0012.)
 
 ## References
 
