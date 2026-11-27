@@ -186,8 +186,8 @@ nothing was flashed.
 - **Five power pulls** on slot B, two while a loop appended to a file in
   `/data` with a `sync` after each line, three while idle. Each time U-Boot
   booted slot B without writing its environment, the root mounted read-only,
-  `/data` mounted after `recovery complete` (its journal replayed), and the
-  file ended in consecutive numbers.
+  `/data` mounted after `recovery complete` (its journal replayed). The
+  file held the two runs, 1 to 1626 and 1 to 1537, with no number missing.
 - **timesyncd** failed with `238/STATE_DIRECTORY` (`Failed to set up special
   execution directory in /var/lib: Read-only file system`) until `/var/lib`
   was mounted: four times on the first boot, after which it started; six
@@ -216,6 +216,6 @@ Not yet done:
 - [ADR-0011](0011-ab-updates-with-swupdate.md) — A/B updates; host keys and
   machine ID under Not yet done
 - bsp-scratch `sources/build-logs/imx8mp/2026-11-27-read-only-root-overlayfs-etc.md`
-  — the results above
+  and its addendum — the results above
 
 Drafted by Claude from the sources above; the decision is the author's.

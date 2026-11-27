@@ -1,8 +1,7 @@
 # Productization
 
 What it takes to turn the BSP from a development board image into something a
-product could ship. Each section is written when its story is done; read-only
-rootfs and secure boot come next.
+product could ship. Each section is written when its story is done.
 
 ## Boot time
 
@@ -179,10 +178,9 @@ All on the SD card, with `.swu` files copied over `scp` and installed with
 - **Power cut during an update** was not tried.
 - **The new slot is kept once it reaches multi-user**, not after any check of
   what the product does.
-- **SSH host keys and the machine ID are regenerated after each update**, since
-  they live in the root file system; `ssh` warns that the host key changed.
-  They belong on the data partition, which nothing uses yet, with a read-only
-  root.
+- **SSH host keys and the machine ID** were regenerated after each update
+  while they lived in the root file system. Since the read-only root put
+  `/etc` on the data partition (next section), they are kept.
 - Not tested: a changed image with an unchanged `sw-description`, a `.swu`
   signed with another key, replacing the key on boards already in use, how
   long an update takes.
@@ -226,3 +224,143 @@ then reboot four times.
 - bsp-scratch `sources/build-logs/imx8mp/2026-11-18-ota-step4-boot-partition-in-swu.md`
 - bsp-scratch `sources/build-logs/imx8mp/2026-11-18-ota-step6-mark-good-and-rollback.md`
 - bsp-scratch `sources/build-logs/imx8mp/2026-11-18-ota-step5-signed-swu.md`
+
+## Read-only root
+
+The root file system is mounted read-only, and what has to be written goes
+elsewhere: `/etc` into an overlay on the data partition, kept across reboots
+and updates; `/var/lib`, `/var/cache`, `/var/spool` and `/srv` into overlays
+on a tmpfs, lost at each reboot. Tried on the board on 2026-11-27: a reboot,
+an update from slot A to B, and five power pulls. The design and the
+alternatives are in ADR-0012.
+
+### How it works
+
+| Part | What it does | Where |
+|---|---|---|
+| Kernel command line | `ro`, so the root is never mounted writable, and `init=/sbin/preinit` | `UBOOT_EXTLINUX_KERNEL_ARGS`, machine conf |
+| `/sbin/preinit` | As PID 1: mounts `mmcblk1p5` at `/data`, mounts `/etc` as an overlay with its upper layer in `/data/overlay-etc/upper`, then execs `/sbin/init` | `overlayfs-etc` (oe-core), `OVERLAYFS_ETC_*` in the machine conf |
+| volatile-binds | Mounts `/var/lib` and the others as overlays whose upper layer is in `/var/volatile`, a tmpfs | oe-core, with `read-only-rootfs` |
+| Kernel | `CONFIG_OVERLAY_FS=y`, built in | `recipes-kernel/linux/linux-imx/overlayfs.cfg` |
+| Image | `IMAGE_FEATURES += "read-only-rootfs overlayfs-etc"`; `/data` created in the root as the mount point | `recipes-core/images/yongchun-image.bb` |
+
+- **Both slots share the upper layer of `/etc`.** SSH host keys, the machine
+  ID and any configuration written at run time survive an update. The cost: a
+  file changed at run time hides the version in any later image, and after a
+  rollback the old slot sees what the new one wrote.
+- **`read-only-rootfs` alone did not make the root read-only from the start.**
+  The class appends `ro` to `APPEND`, which extlinux does not use; the
+  arguments come from `UBOOT_EXTLINUX_KERNEL_ARGS`, `rootwait rw` by default.
+- **The preinit is `/sbin/preinit`, not `/sbin/init`.** Replacing `/sbin/init`
+  conflicts with `package-management`; it is also told not to remount the root
+  writable to create its mount point.
+- **overlayfs is built in**, because the preinit mounts it before anything
+  loads modules. Before this, `overlay` was not in `/proc/filesystems`.
+- **systemd-timesyncd waits for the volatile `/var/lib`**, where its state
+  directory is. Without that it failed with `238/STATE_DIRECTORY` until the
+  overlay was mounted, and on one boot gave up for the rest of it.
+  `volatile-binds.bbappend` adds it to the mounting service's `Before=`, as
+  oe-core already does for `systemd-random-seed`.
+
+### Results
+
+| Test | What happened |
+|---|---|
+| Mounts | `/` `ro`; `/etc` an overlay on `/data/overlay-etc/upper`; `/var/lib` an overlay on `/var/volatile/lib`. `touch /` fails with `Read-only file system` |
+| Reboot | A file in `/etc` was kept, one in `/var/lib` was not. The machine ID and the SSH host key were the same; systemd generated the machine ID on the first boot only |
+| Update A → B | The machine ID, the SSH host key and the file in `/etc` were the ones from A; `ssh` from the build host connected without a host key warning |
+| Power pulls | Five on slot B, two while a loop appended to a file in `/data` with a `sync` after each line, three while idle. Each time the same slot booted, the root mounted read-only, and `/data` mounted after replaying its journal (`recovery complete`). The file held two runs, 1 to 1626 and 1 to 1537, with no number missing (3163 lines) |
+
+- **Every mount of the root prints `orphan cleanup on readonly fs`**, on
+  every boot, with or without a power pull. The image is ext4 with the
+  `orphan_file` feature and is clean; why the kernel prints this for it was
+  not looked into.
+
+### Not done
+
+- **Changing a file through an update** when that file is already in the upper
+  layer of `/etc`: the image's version stays hidden. Not tried, and nothing
+  handles it.
+- **A rollback** and **a power cut during an update** were not tried with the
+  read-only root.
+- `/data` filling up was not tried, and nothing limits what goes there.
+- `/root` is read-only, so the state file wireplumber wrote there before can
+  no longer be written; what wireplumber does about it was not checked.
+
+### Reproducing
+
+```
+# board
+cat /proc/cmdline
+findmnt /; findmnt /etc; findmnt /data; findmnt /var/lib
+touch /yongchun-test                              # Read-only file system
+echo test > /etc/yongchun-test; echo test > /var/lib/yongchun-test
+reboot
+ls -l /etc/yongchun-test /var/lib/yongchun-test   # only the first
+```
+
+For a power pull, start a writer and pull the power:
+
+```
+( i=0; while true; do i=$((i+1)); echo $i >> /data/pull-test; sync; done ) &
+```
+
+then, after the next boot:
+
+```
+findmnt /; tail -3 /data/pull-test
+dmesg | grep -E "EXT4-fs \(mmcblk1p[245]\)"
+```
+
+### References
+
+- ADR-0012: read-only root; ADR-0011: A/B updates
+- oe-core: `meta/classes-recipe/overlayfs-etc.bbclass`,
+  `meta/classes-recipe/rootfs-postcommands.bbclass`,
+  `meta/recipes-core/volatile-binds/`
+- bsp-scratch `sources/build-logs/imx8mp/2026-11-27-read-only-root-overlayfs-etc.md`
+  and its addendum
+
+## Secure boot
+
+Not enabled, and no fuse on this board has been programmed. The i.MX 8M Plus
+uses HABv4: the boot ROM checks the SPL against a hash of the signing keys
+burnt into fuses (`SRK_HASH`), the SPL checks the FIT image with U-Boot, ATF
+and the device tree, and U-Boot can check a kernel. Both the key hash and the
+fuse that closes the chip (`SEC_CONFIG[1]`) are one-time: a wrong hash leaves
+a chip that does not boot, and a closed chip runs nothing but images signed
+with those keys. With one board, none of that is tried.
+
+Read on the board on 2026-11-27, from the U-Boot prompt, with `fuse read`
+only:
+
+| What | Read | Meaning |
+|---|---|---|
+| Bank 1, word 3 | `0x88000000` | bit 25, `SEC_CONFIG[1]`, is 0: the chip is open |
+| `SRK_HASH`, banks 6 and 7 | all `0` | no key hash programmed |
+| `hab_status` | `Unknown command` | U-Boot is built without `CONFIG_IMX_HAB` |
+
+Beyond the fuses, enabling it would change this layer in four places. None of
+it was tried:
+
+- **imx-boot** would be signed with NXP's Code Signing Tool, in its two parts
+  (SPL and FIT).
+- **The kernel, the device tree and its overlays** are read from the boot
+  partition by `extlinux.conf` and checked by nothing. They would go into a
+  signed FIT, which replaces the overlay mechanism of ADR-0007.
+- **The U-Boot environment** is on the SD card and not signed; `bootslot` and
+  `rootpart` decide what boots. On a closed chip it would be limited to the
+  variables the A/B update needs.
+- **The root file system** is outside HAB. Checking it means dm-verity or the
+  like; the read-only root is a precondition, and the `/etc` overlay on the
+  data partition would stay outside it.
+
+The signed `.swu` (OTA updates) is a separate key with a separate job: it
+guards what an update brings in, not what the board boots.
+
+### References
+
+- NXP U-Boot `doc/imx/habv4/introduction_habv4.txt`,
+  `doc/imx/habv4/guides/mx8m_secure_boot.txt`, at `6eeef838da` (the U-Boot on
+  the board)
+- bsp-scratch `sources/build-logs/imx8mp/2026-11-27-secure-boot-fuse-read.md`
