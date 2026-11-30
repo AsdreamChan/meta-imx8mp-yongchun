@@ -6,7 +6,7 @@ server process, so tests do not share state. They run on the build host
 over `vcan0`, not on the board.
 
 The expected negative response codes are the ones the C server
-(`recipes-examples/uds-server/`, also drafted by Claude) returns, so
+(`meta-yongchun-distro/recipes-examples/uds-server/`, also drafted by Claude) returns, so
 these are regression tests for that server, not a conformance test
 against ISO 14229-1.
 
@@ -27,7 +27,7 @@ From `tests/`:
 sudo modprobe vcan && sudo modprobe can-isotp
 sudo ip link add dev vcan0 type vcan && sudo ip link set vcan0 up   # if missing
 
-gcc -Wall -Wextra -o /tmp/uds-server ../recipes-examples/uds-server/files/uds-server.c
+gcc -Wall -Wextra -o /tmp/uds-server ../meta-yongchun-distro/recipes-examples/uds-server/files/uds-server.c
 UDS_SERVER=/tmp/uds-server uv run pytest uds -v
 ```
 
