@@ -38,6 +38,32 @@ IMAGE_INSTALL += "kernel-module-vcan kernel-module-gs-usb"
 # so they are listed on their own.
 IMAGE_INSTALL += "uds-server can-utils-isotp"
 
+# fw_printenv and fw_setenv, for the OTA boot counter in U-Boot's
+# environment (ADR-0011). u-boot-imx-env carries /etc/fw_env.config and
+# the default environment.
+IMAGE_INSTALL += "libubootenv-bin u-boot-imx-env"
+
+# SWUpdate for A/B updates (ADR-0011): the daemon, and swupdate-client to
+# hand it a .swu from the shell. yongchun-update packs the root file
+# system as ext4.gz.
+IMAGE_INSTALL += "swupdate swupdate-client"
+
+# Clears upgrade_available late in boot, so U-Boot keeps an updated slot
+# that boots (ADR-0011).
+IMAGE_INSTALL += "yongchun-mark-good"
+
+# A read-only root, with /etc as an overlay whose upper layer is on the data
+# partition, shared by both slots (ADR-0012). The overlayfs-etc settings are
+# in the machine conf. /data is the mount point the preinit uses; it has to
+# exist in the image, because the preinit is told not to remount the root
+# writable to create it (OVERLAYFS_ETC_CREATE_MOUNT_DIRS = "0").
+IMAGE_FEATURES += "read-only-rootfs overlayfs-etc"
+ROOTFS_POSTPROCESS_COMMAND += "yongchun_data_mount_point"
+yongchun_data_mount_point () {
+    install -d -m 0755 ${IMAGE_ROOTFS}/data
+}
+IMAGE_FSTYPES += "ext4.gz"
+
 # The boot partition takes the overlays from yongchun-overlays' deploy
 # directory (IMAGE_BOOT_FILES in the machine conf).
 do_image_wic[depends] += "yongchun-overlays:do_deploy"

@@ -17,6 +17,7 @@ and bootloader as a patch series against the vendor trees.
 | Image | `yongchun-image` — 268 MB, 1519 packages (week 5) |
 | Boot | 3.2 s from the SPL banner to `Starting kernel`; 10.2 s from kernel start to the serial login (week 8, debug kernel config; [docs/02](docs/02-productization.md)) |
 | Build | One `kas build` from a fresh clone: 490 min with nothing shared, 13 min when rebuilt from shared state (week 10; [ADR-0009](docs/adr/0009-kas-instead-of-repo.md), [ADR-0010](docs/adr/0010-shared-state-across-build-trees.md)) |
+| Updates | A/B on the SD card with SWUpdate: signed `.swu` files, back to the old slot after three boots that never report success; root file system read-only (week 11; [ADR-0011](docs/adr/0011-ab-updates-with-swupdate.md), [ADR-0012](docs/adr/0012-read-only-root.md)) |
 
 `yongchun` is the machine codename, after the Yongchun district in Taipei.
 
@@ -38,16 +39,16 @@ stack.
 ```mermaid
 flowchart LR
   subgraph host["Build host"]
-    K["kas/yongchun.yml<br/>16 repositories at pinned commits"] --> L["28 layers: oe-core, meta-freescale,<br/>meta-imx, … and this layer (priority 10)"]
+    K["kas/yongchun.yml<br/>17 repositories at pinned commits"] --> L["29 layers: oe-core, meta-freescale,<br/>meta-imx, meta-swupdate, … and this layer (priority 10)"]
     S[("shared/<br/>sstate-cache, downloads, hashserv.db")] <--> L
-    L --> I["yongchun-image<br/>.wic.zst"]
+    L --> I["yongchun-image .wic.zst<br/>yongchun-update .swu"]
   end
   I -->|SD card| B
   subgraph board["FRDM-IMX8MPLUS"]
-    B["SPL and U-Boot, 4 patches<br/>extlinux.conf on the SD card"] --> D["composite device tree<br/>+ sensor overlays (BMP280, BH1750)"]
+    B["SPL and U-Boot, 5 patches<br/>A/B slots, extlinux.conf in each"] --> D["composite device tree<br/>+ sensor overlays (BMP280, BH1750)"]
     D --> KN["linux-imx 6.18<br/>5 device tree patches, config fragments"]
     KN --> M["out-of-tree modules<br/>yongchun-tpg (V4L2), yongchun-bh1750 (IIO)"]
-    KN --> U["userspace<br/>can-demo, uds-server"]
+    KN --> U["read-only root, /etc overlay on /data<br/>swupdate, can-demo, uds-server"]
   end
 ```
 
@@ -68,10 +69,10 @@ Built over a twelve-week plan. Nothing is claimed before it is built.
 | 6 | Device tree: I2C sensor, pinctrl/IOMUX, GPIO LED, overlays | ✅ |
 | 7 | Out-of-tree V4L2 capture driver (virtual test-pattern generator on vb2), packaged as a module recipe and autoloaded at boot; BMP280 pressure sensor through the mainline IIO driver, described in device tree | ✅ |
 | 8 | Sensor device-tree overlays applied at boot through `extlinux.conf` `FDTOVERLAYS` (ADR-0007), with an out-of-tree IIO driver for a BH1750 light sensor added as a second overlay; SocketCAN on FlexCAN: vcan, internal loopback, then a physical bus with a CANable adapter; boot-time optimisation: U-Boot reaches the kernel 5.9 s sooner (ADR-0008) | ✅ |
-| 9 | Done: a UDS diagnostic server over ISO-TP on SocketCAN — session control (0x10), read and write by identifier (0x22, 0x2E), security access (0x27) — checked from the host with udsoncan over vcan, and on the board over vcan and the FlexCAN–CANable bus. Not done: the AUTOSAR Classic vs Linux communication stack comparison and the IMX219 camera bring-up, both moved to the backlog | ⬜ |
+| 9 | Done: a UDS diagnostic server over ISO-TP on SocketCAN — session control (0x10), read and write by identifier (0x22, 0x2E), security access (0x27) — checked from the host with udsoncan over vcan, and on the board over vcan and the FlexCAN–CANable bus. Not done: the IMX219 camera bring-up, moved to the backlog. The AUTOSAR Classic vs Linux communication stack comparison followed in week 11 ([docs/03](docs/03-automotive-stack.md)) | ⬜ |
 | 10 | One-command build with kas: all 16 repositories pinned, and a from-scratch build from a fresh clone reproduces the image ([ADR-0009](docs/adr/0009-kas-instead-of-repo.md)); shared state, downloads and the hash equivalence database shared between build trees ([ADR-0010](docs/adr/0010-shared-state-across-build-trees.md)); this README | ✅ |
-| 11 | Two weeks: OTA updates with A/B partitions, read-only rootfs with overlayfs, secure-boot concepts; CI on pull requests (`yocto-check-layer`, and a parse on a clean runner); unit tests and coverage for the UDS server; the AUTOSAR Classic vs Linux communication stack comparison | ⬜ |
-| 12 | Final packaging: README, architecture diagram, demo GIF; a long-form technical write-up | ⬜ |
+| 11 | Two weeks. Done: A/B updates with SWUpdate, signed, with a rollback after three failed boots ([ADR-0011](docs/adr/0011-ab-updates-with-swupdate.md)); a read-only root with `/etc` in an overlay on the data partition ([ADR-0012](docs/adr/0012-read-only-root.md)); secure boot (HABv4) written up, not enabled, no fuse programmed; the AUTOSAR Classic vs Linux communication stack comparison ([docs/03](docs/03-automotive-stack.md)). Moved: CI to week 12; unit tests and coverage for the UDS server to the backlog | ⬜ |
+| 12 | CI on pull requests: a parse on a clean runner and `yocto-check-layer`, which needs the layer split into a BSP layer and a distro layer first; final packaging | ⬜ |
 
 Weeks 1–3 happened on a Raspberry Pi 4B and live in a separate private
 scratch repository; only the notes from that phase land here, under `docs/`.
@@ -79,7 +80,7 @@ scratch repository; only the notes from that phase land here, under `docs/`.
 ## Quick start
 
 The build environment is described in `kas/`
-([ADR-0009](docs/adr/0009-kas-instead-of-repo.md)). kas clones the other 16
+([ADR-0009](docs/adr/0009-kas-instead-of-repo.md)). kas clones the other 17
 repositories at pinned commits and writes the build configuration. Run it from
 an empty directory outside this repository: kas works in the current
 directory.
@@ -171,7 +172,7 @@ UDS_SERVER=/tmp/uds-server uv run pytest uds -v
 
 ```
 kas/
-  yongchun.yml                the 16 repositories and their commits, the 28 layers, machine, distro, image
+  yongchun.yml                the 17 repositories and their commits, the 29 layers, machine, distro, image
   accept-fsl-eula.yml         accepts the NXP EULA; named on the command line, never by default
   dev.yml                     root logs in without a password, for a board on the bench; opt-in, like the EULA
   local.yml.example           per-host settings (parallelism), copied to kas/local.yml, which git ignores
@@ -180,13 +181,20 @@ conf/
   distro/yongchun.conf        no qt, no xen, no display stack; jailhouse kept
   machine/yongchun.conf       FRDM derivative; vendor device trees trimmed from 11 to 2, plus two overlays and their composites;
                               boots through extlinux.conf, which lists the sensor overlays;
-                              Wi-Fi driver left out, caam_jr loaded early (boot time)
+                              Wi-Fi driver left out, caam_jr loaded early (boot time);
+                              the A/B partition layout and the overlayfs-etc settings
+files/wic/
+  yongchun-ab.wks.in          GPT for A/B: bootA, rootA, bootB, rootB, data; imx-boot raw; two U-Boot environment copies
 recipes-core/images/
   yongchun-image.bb           requires imx-image-core; drops docker; adds v4l-utils, yongchun-tpg, yongchun-bh1750,
-                              can-utils and can-demo, uds-server and can-utils-isotp
+                              can-utils and can-demo, uds-server and can-utils-isotp,
+                              swupdate, fw_printenv/fw_setenv, yongchun-mark-good; read-only root with overlayfs-etc
+  yongchun-update.bb          the signed .swu: sw-description, the boot partition image and the root file system
+recipes-core/udev/            keeps udev from automounting the SD card's partitions
+recipes-core/volatile-binds/  systemd-timesyncd waits for the volatile /var/lib on the read-only root
 recipes-kernel/linux/
   linux-imx_%.bbappend
-  linux-imx/*.cfg             fragments: CAN ISO-TP, HD44780, debug, vivid, BMP280, vcan
+  linux-imx/*.cfg             fragments: CAN ISO-TP, CAN USB, vcan, HD44780, debug, vivid, BMP280, overlayfs
   linux-imx/0001-*.patch      device tree: status LED on the heartbeat trigger
   linux-imx/0002-*.patch      device tree: HD44780 LCD behind a PCF8574 on I2C3
   linux-imx/0003-*.patch      device tree: the LCD moved to an overlay
@@ -201,10 +209,16 @@ recipes-bsp/u-boot/
   u-boot-imx/0002-*.patch     defconfig: boot the yongchun-tpg composite by default
   u-boot-imx/0003-*.patch     environment: fdtoverlay_addr_r, so extlinux.conf can apply overlays
   u-boot-imx/0004-*.patch     environment: scan the SD card first, boot only through extlinux (ADR-0008)
+  u-boot-imx/0005-*.patch     environment: boot the A/B slot named in bootslot, with boot counting (ADR-0011)
+  u-boot-imx/fw_env.config    where fw_printenv/fw_setenv find the two environment copies
+recipes-bsp/yongchun-bootfs/  the boot partition as a FAT image, for the .swu
 recipes-bsp/yongchun-overlays/
   yongchun-overlays.bb        device tree overlays for plugged-in modules (BMP280, BH1750), built outside the kernel
 recipes-examples/can-demo/    a minimal SocketCAN raw socket example, in C and in Python
 recipes-examples/uds-server/  a minimal UDS server over a kernel ISO-TP socket: 0x10, 0x22, 0x27, 0x2E
+recipes-support/swupdate/     SWUpdate configuration: signed images, the public key, the slot to write
+recipes-support/yongchun-mark-good/
+                              clears upgrade_available late in boot, so U-Boot keeps an updated slot that boots
 scripts/
   yuyv2png.py                 one raw YUYV frame to PNG, standard library only
 tests/                        pytest: over SSH (unload, load, autoload after reboot), and the boot path on the serial console;
@@ -234,7 +248,12 @@ says so.
   sees the tree
 - [`02-productization.md`](docs/02-productization.md) — boot time: how it is
   measured in two parts, the numbers before and after, and the commit behind
-  each change
+  each change; A/B updates with one update kept, one rolled back and two bad
+  files refused; the read-only root through a reboot, an update and five power
+  pulls; what enabling secure boot would take
+- [`03-automotive-stack.md`](docs/03-automotive-stack.md) — the AUTOSAR
+  Classic communication stack next to what this layer uses on Linux, from the
+  CAN controller to UDS, with what was checked on the board and what is missing
 
 **Reference**
 
@@ -271,6 +290,10 @@ says so.
 - [ADR-0010](docs/adr/0010-shared-state-across-build-trees.md) — shared state,
   downloads and the hash equivalence database live outside the build trees;
   sharing the state without the database reran 1288 tasks the first time
+- [ADR-0011](docs/adr/0011-ab-updates-with-swupdate.md) — A/B updates with
+  SWUpdate, each slot a boot and a root partition, U-Boot counting boots
+- [ADR-0012](docs/adr/0012-read-only-root.md) — a read-only root, with `/etc`
+  in an overlay on the data partition that both slots share
 
 Corrections are marked where they are made. ADR-0002 claimed NXP's setup
 script does not use configuration fragments; it does, and the record says so
@@ -305,12 +328,12 @@ deliberately:
 Restricted components this layer depends on are accepted by name, with the
 reason, rather than through a blanket accept.
 
-**Not a production configuration.** Root logs in without a password, inherited
-from the vendor setup script's `root-login-with-empty-password` fragment.
+**Not a production configuration.** Secure boot is not enabled, and an image
+built with `kas/dev.yml` lets root log in without a password.
 
 ## Status
 
-Weeks 1–8 and 10 done; week 9 in part — see the roadmap above. Issues and corrections are welcome,
+Weeks 1–8 and 10 done; weeks 9 and 11 in part — see the roadmap above. Issues and corrections are welcome,
 particularly on anything an ADR marks as unresolved.
 
 ## Commits

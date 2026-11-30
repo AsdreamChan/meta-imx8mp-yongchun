@@ -60,6 +60,12 @@ SRC_URI += "file://iio-bmp280.cfg"
 # vendor defconfig builds the CAN core and FlexCAN as modules, not vcan.
 SRC_URI += "file://can-vcan.cfg"
 
+# overlayfs for /etc on a read-only root (ADR-0012). Built in, not a
+# module: the overlayfs-etc preinit mounts the overlay as PID 1, before
+# anything loads modules. On the image before this, overlay was not in
+# /proc/filesystems.
+SRC_URI += "file://overlayfs.cfg"
+
 # meta-imx sets LOCALVERSION directly, which kernel.bbclass exports for the
 # kernel's own build. KERNEL_LOCALVERSION stays empty, and that is what
 # do_shared_workdir saves for make-mod-scripts, whose `make prepare` then
