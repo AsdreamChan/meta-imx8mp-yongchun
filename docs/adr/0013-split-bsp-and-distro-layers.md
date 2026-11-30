@@ -150,8 +150,11 @@ M-core demos the same way.
 
 - **Less rebuilt than expected.** The first build after the split ran 233 of
   9249 tasks, in 47 min 46 s; the setscene summary was Wanted 1367, Local
-  1192, Missed 175, Current 3778. The rename did not change the signature of
-  most tasks. Which variables the rebuilt tasks depend on was not checked.
+  1192, Missed 175, Current 3778. That build carried the whole change at
+  once (the two layers, the distro rename, the packages moved to
+  `MACHINE_EXTRA_RRECOMMENDS`, the kernel fragments in another order), so it
+  does not measure the rename alone; together they left the signature of
+  most tasks unchanged. Which tasks reran, and why, was not checked.
 - `/etc/os-release` names the new distro; `kas/yongchun.yml` sets it.
 - Every path in `docs/`, the README and the ADRs that points into the layer
   moves under one of the two directories.
