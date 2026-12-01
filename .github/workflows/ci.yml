@@ -46,10 +46,12 @@ jobs:
             /opt/hostedtoolcache/CodeQL
           df -h /
 
+      # The Ubuntu mirror the runner uses has been slow, and once dropped a
+      # connection mid-install (ADR-0014); apt retries each download.
       - name: Host packages
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential chrpath cpio debianutils \
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y build-essential chrpath cpio debianutils \
             diffstat file gawk gcc git iputils-ping libacl1 liblz4-tool \
             locales python3 python3-git python3-jinja2 python3-pexpect \
             python3-pip python3-subunit socat texinfo unzip wget xz-utils zstd

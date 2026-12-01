@@ -26,9 +26,10 @@ What CI cannot do here:
   run reported a 145 GB root file system with 88 GB free, 107 GB after the
   workflow removes preinstalled tools. That is still short of the 140 GB
   above; whether `rm_work` would bring the build under it was not tried.
-  The runner's CPU count was not recorded; the workflow now prints it. A
-  self-hosted runner or a paid larger runner would lift the limits; not
-  considered here.
+  The second run's runner printed 4 CPUs (Intel Xeon 6975P-C, 2 threads
+  per core) and 15 GiB of memory with 3 GiB of swap, as GitHub's page
+  says. A self-hosted runner or a paid larger runner would lift the limits;
+  not considered here.
 - **Anything on the board.** `tests/` (pytest over SSH, the serial console)
   needs the FRDM-IMX8MPLUS. Decided 2026-11-15: these are not part of the
   story's completion conditions; the task to wire them in stays open.
@@ -210,6 +211,12 @@ has that restriction on was not checked; the workflow turns it off either way.
   why was not looked into. Nine recipes were shown at
   `do_package_write_deb` where the local run showed `do_package_qa`, and
   `udev-extraconf` at `do_recipe_qa` where it showed `do_fetch`.
+- The second run on GitHub (2026-12-01, the merge of `9dadcf0`) failed in
+  the host packages step, before kas: the Ubuntu mirror dropped the
+  connection for `python3-subunit` (`Connection failed`), after 3 min 32 s
+  fetching 859 kB. Nothing of this repository's; the first run's mirror was
+  slow too (927 kB in 2 min 37 s). apt now retries each download three
+  times (`Acquire::Retries`).
 - Private vulnerability reporting has to be switched on in the repository's
   settings for SECURITY.md to be true.
 
