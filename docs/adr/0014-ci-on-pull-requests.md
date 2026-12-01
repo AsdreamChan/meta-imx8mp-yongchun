@@ -2,11 +2,10 @@
 
 ## Status
 
-Proposed (2026-12-01). Drafted by Claude from oe-core and meta-freescale
+Accepted (2026-12-01). Drafted by Claude from oe-core and meta-freescale
 source at the versions `kas/yongchun.yml` pins and from kas 5.5. Run six
-times locally and once on GitHub (pull request #10), with the results under
-Consequences. Becomes Accepted when the author accepts the results of the
-checks under Verification.
+times locally and three times on GitHub (pull request #10), with the
+results under Consequences; the checks under Verification are done.
 
 ## Context
 
@@ -22,13 +21,13 @@ What CI cannot do here:
   downloads and 7.8 GB of shared state (week 10, README). GitHub stops a job
   after 6 hours (its limits page, read 2026-12-01), and that alone rules the
   build out. Disk is less clear than first written: GitHub's runner page
-  lists 14 GB of SSD for the standard runner, but the runner of the first
-  run reported a 145 GB root file system with 88 GB free, 107 GB after the
-  workflow removes preinstalled tools. That is still short of the 140 GB
-  above; whether `rm_work` would bring the build under it was not tried.
-  The second run's runner printed 4 CPUs (Intel Xeon 6975P-C, 2 threads
-  per core) and 15 GiB of memory with 3 GiB of swap, as GitHub's page
-  says. A self-hosted runner or a paid larger runner would lift the limits;
+  lists 14 GB of SSD for the standard runner, but the runners of the first
+  and third runs reported a 145 GB root file system with 88 and 85 GB free,
+  107 and 104 GB after the workflow removes preinstalled tools. That is
+  still short of the 140 GB above; whether `rm_work` would bring the build
+  under it was not tried. The second and third runs' runners printed 4 CPUs
+  (an Intel Xeon 6975P-C, then an AMD EPYC 9V74; 2 threads per core) and
+  15 GiB of memory with 3 GiB of swap, as GitHub's page says. A self-hosted runner or a paid larger runner would lift the limits;
   not considered here.
 - **Anything on the board.** `tests/` (pytest over SSH, the serial console)
   needs the FRDM-IMX8MPLUS. Decided 2026-11-15: these are not part of the
@@ -217,6 +216,17 @@ has that restriction on was not checked; the workflow turns it off either way.
   fetching 859 kB. Nothing of this repository's; the first run's mirror was
   slow too (927 kB in 2 min 37 s). apt now retries each download three
   times (`Acquire::Retries`).
+- The third run on GitHub (2026-12-01, the merge of `4532564`) passed the
+  gate in 61 min 59 s: host packages 12 s this time, `bitbake -p` 2 min
+  47 s, `scripts/check-layer.sh` 57 min 35 s (the BSP layer's tests 1904 s,
+  the distro layer's 782 s). Free disk went from 104 GB after the cleanup
+  to 90 GB at the end, so the job used about 14 GB. Every test had the same
+  result as before, and `test_machine_signatures` listed the same 39 lines
+  as the first GitHub run, task and signatures alike, on a different CPU.
+  So on GitHub the list is stable; what changed between runs (the recipe
+  that comes and goes, the task shown, the two container bundles'
+  signatures) changed between the author's host and GitHub, or between
+  local runs.
 - Private vulnerability reporting has to be switched on in the repository's
   settings for SECURITY.md to be true.
 
@@ -228,6 +238,9 @@ has that restriction on was not checked; the workflow turns it off either way.
    disk before and after, and how long each step took.
 3. Compare 1 and 2. A test that fails in both is the layer's or NXP's; one
    that fails only on the runner is the runner's.
+
+Done 2026-12-01: 1 is the sixth local run, 2 the third GitHub run, and the
+two had the same result for every test; none failed only on the runner.
 
 ## References
 
