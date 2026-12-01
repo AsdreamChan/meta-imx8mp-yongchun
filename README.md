@@ -336,13 +336,19 @@ built with `kas/dev.yml` lets root log in without a password.
 Weeks 1–8 and 10 done; weeks 9 and 11 in part — see the roadmap above. Issues and corrections are welcome,
 particularly on anything an ADR marks as unresolved.
 
+## Maintainer
+
+YP Chan (AsdreamChan on GitHub). Changes come in as pull requests on
+GitHub; kernel and U-Boot patches follow the rules under Commits. Report a
+security problem as [SECURITY.md](SECURITY.md) says, not in a public issue.
+
 ## Commits
 
 From 2026-10-03, commits are signed off (`git commit -s`) under the
 [Developer Certificate of Origin](https://developercertificate.org/), as
 OpenEmbedded layers expect. Earlier commits predate this rule.
 
-Kernel and U-Boot patches under `recipes-*/` carry their own
+Kernel and U-Boot patches under `meta-yongchun-bsp/recipes-*/` carry their own
 `Signed-off-by` and an `Upstream-Status` line. `do_patch` rejects a patch
 without `Upstream-Status`.
 

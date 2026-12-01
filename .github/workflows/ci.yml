@@ -1,0 +1,69 @@
+# Parse the layers and run yocto-check-layer on every pull request (ADR-0014).
+#
+# Nothing here builds or needs the board: bitbake -p parses every recipe,
+# and yocto-check-layer parses and computes task signatures. The pytest and
+# serial console tests under tests/ need the board and stay manual.
+#
+# Drafted by Claude.
+
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  layers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      # kas clones the other repositories and creates build/ in its work
+      # directory, which must be outside this repository (kas/yongchun.yml).
+      - name: kas work directory
+        run: |
+          echo "KAS_WORK_DIR=$RUNNER_TEMP/kas-work" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/kas-work"
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential chrpath cpio debianutils \
+            diffstat file gawk gcc git iputils-ping libacl1 liblz4-tool \
+            locales python3 python3-git python3-jinja2 python3-pexpect \
+            python3-pip python3-subunit socat texinfo unzip wget xz-utils zstd
+          sudo locale-gen en_US.UTF-8
+
+      # oe-core's sanity check refuses to run when unprivileged user
+      # namespaces are blocked (meta/classes-global/sanity.bbclass:489-511),
+      # which Ubuntu 24.04 does through AppArmor.
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: kas
+        run: pipx install kas==5.5
+
+      - name: Check out the other layers
+        run: kas checkout kas/yongchun.yml
+
+      - name: Parse (bitbake -p)
+        run: kas shell kas/yongchun.yml -c "bitbake -p"
+
+      - name: yocto-check-layer
+        run: kas shell kas/check-layer.yml -c "$GITHUB_WORKSPACE/scripts/check-layer.sh"
+
+      - name: Keep the check-layer log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-layer-log
+          path: ${{ runner.temp }}/kas-work/build/check-layer.log
+          if-no-files-found: warn
