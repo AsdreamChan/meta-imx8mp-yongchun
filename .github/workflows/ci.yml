@@ -22,7 +22,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
+      # v4 of checkout and upload-artifact target Node.js 20, which the runner
+      # forces onto Node.js 24 with a deprecation warning (2026-12-01 runs).
+      # The v7 of both declare `using: node24` in action.yml (read
+      # 2026-12-02).
+      - uses: actions/checkout@v7
 
       # kas clones the other repositories and creates build/ in its work
       # directory, which must be outside this repository (kas/yongchun.yml).
@@ -81,7 +85,7 @@ jobs:
 
       - name: Keep the check-layer log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: check-layer-log
           path: ${{ runner.temp }}/kas-work/build/check-layer.log
