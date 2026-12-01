@@ -12,6 +12,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push to the same pull request makes the run in progress obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   layers:
     runs-on: ubuntu-24.04
@@ -25,6 +30,14 @@ jobs:
         run: |
           echo "KAS_WORK_DIR=$RUNNER_TEMP/kas-work" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/kas-work"
+
+      # What the runner had this time: GitHub's runner page is not what the
+      # first run's runner reported (ADR-0014).
+      - name: Runner
+        run: |
+          nproc
+          lscpu | grep -E '^(Model name|CPU\(s\)|Thread)'
+          free -h
 
       - name: Free disk space
         run: |
@@ -59,6 +72,10 @@ jobs:
 
       - name: yocto-check-layer
         run: kas shell kas/check-layer.yml -c "$GITHUB_WORKSPACE/scripts/check-layer.sh"
+
+      - name: Free disk at the end
+        if: always()
+        run: df -h /
 
       - name: Keep the check-layer log
         if: always()

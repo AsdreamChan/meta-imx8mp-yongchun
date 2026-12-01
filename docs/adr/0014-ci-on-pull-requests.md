@@ -3,9 +3,10 @@
 ## Status
 
 Proposed (2026-12-01). Drafted by Claude from oe-core and meta-freescale
-source at the versions `kas/yongchun.yml` pins and from kas 5.5; nothing has
-run yet, locally or on GitHub. Becomes Accepted after the checks under
-Verification.
+source at the versions `kas/yongchun.yml` pins and from kas 5.5. Run six
+times locally and once on GitHub (pull request #10), with the results under
+Consequences. Becomes Accepted when the author accepts the results of the
+checks under Verification.
 
 ## Context
 
@@ -17,10 +18,16 @@ a parse on a fresh runner is the cheapest part of that.
 What CI cannot do here:
 
 - **Build the image** on GitHub's free runner. A build with nothing shared
-  took 490 min on the author's host (week 10). The standard runner for a
-  public repository has 4 CPUs, 16 GB of memory and 14 GB of SSD, and stops
-  a job after 6 hours (GitHub's runner and limits pages, read 2026-12-01).
-  A self-hosted runner or a paid larger runner would lift both limits; not
+  took 490 min on the author's host and left 120 GB in `build/tmp`, 12 GB of
+  downloads and 7.8 GB of shared state (week 10, README). GitHub stops a job
+  after 6 hours (its limits page, read 2026-12-01), and that alone rules the
+  build out. Disk is less clear than first written: GitHub's runner page
+  lists 14 GB of SSD for the standard runner, but the runner of the first
+  run reported a 145 GB root file system with 88 GB free, 107 GB after the
+  workflow removes preinstalled tools. That is still short of the 140 GB
+  above; whether `rm_work` would bring the build under it was not tried.
+  The runner's CPU count was not recorded; the workflow now prints it. A
+  self-hosted runner or a paid larger runner would lift the limits; not
   considered here.
 - **Anything on the board.** `tests/` (pytest over SSH, the serial console)
   needs the FRDM-IMX8MPLUS. Decided 2026-11-15: these are not part of the
@@ -172,6 +179,37 @@ has that restriction on was not checked; the workflow turns it off either way.
   a task order it works out at run time (`cases/bsp.py:104–186`), so the
   printed task is not a stable name for the difference. The gate uses only
   the recipe names.
+- `bitbake-diffsigs` on each of the sixth run's 40 lines, from the vendor
+  machine's signature to yongchun's, followed the difference down to one
+  variable. 5 recipes come from this repository's bbappends: `swupdate`'s
+  `SRC_URI` gains `09-yongchun-slot` (`swupdate`, and `rescuegui`,
+  `swupdate-gui`, `swupdategui-rs` through it), `udev-extraconf`'s gains
+  `sd-card.ignorelist`. 5 go through `linux-imx`, whose `SRC_URI` gains
+  this repository's patches and fragments (`imx-nxp-ara2`, `kvmtool`,
+  `nnshark`, `packagegroup-fsl-ml`, `packagegroup-imx-ml`): a BSP changing
+  its kernel is expected; these recipes are per tune but build against the
+  machine's kernel. 29 end at `MACHINE` itself, in the recipe or a
+  dependency, and would differ between any two machines. For
+  `packagegroup-core-standalone-sdk-target` diffsigs found both signatures
+  and printed no difference. Where several dependencies changed, diffsigs
+  follows one, so the variable it ends at is not always the only cause.
+- The first run on GitHub (pull request #10, 2026-12-01, the merge of
+  `e1897af` into `main`) passed the gate. The job took 58 min 35 s:
+  removing preinstalled tools 1 min 24 s, host packages 2 min 55 s (2 min
+  37 s of it fetching 927 kB from the Ubuntu mirror), `kas checkout` 14 s,
+  `bitbake -p` 2 min 38 s, `scripts/check-layer.sh` 51 min 11 s, of which
+  the BSP layer's tests took 1684 s and the distro layer's 691 s, against
+  2466 s and 812 s locally. Free disk at the end was not recorded; the
+  workflow now prints it. Every test had the same result as in the sixth
+  local run. `test_machine_signatures` listed 39 recipes, without
+  `packagegroup-core-standalone-sdk-target`, and 293 tasks not listed, as
+  in the fifth run: that recipe comes and goes between runs. Of the 29
+  lines that name the same task in both runs, 27 have the same two
+  signatures as the sixth local run, on a different host;
+  `example-container-bundle` and `multilayer-container-bundle` do not, and
+  why was not looked into. Nine recipes were shown at
+  `do_package_write_deb` where the local run showed `do_package_qa`, and
+  `udev-extraconf` at `do_recipe_qa` where it showed `do_fetch`.
 - Private vulnerability reporting has to be switched on in the repository's
   settings for SECURITY.md to be true.
 
