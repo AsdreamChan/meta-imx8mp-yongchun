@@ -222,11 +222,17 @@ has that restriction on was not checked; the workflow turns it off either way.
   the distro layer's 782 s). Free disk went from 104 GB after the cleanup
   to 90 GB at the end, so the job used about 14 GB. Every test had the same
   result as before, and `test_machine_signatures` listed the same 39 lines
-  as the first GitHub run, task and signatures alike, on a different CPU.
-  So on GitHub the list is stable; what changed between runs (the recipe
-  that comes and goes, the task shown, the two container bundles'
-  signatures) changed between the author's host and GitHub, or between
-  local runs.
+  as the first GitHub run, task and signatures alike. The third run's
+  runner had an AMD EPYC 9V74; the first run's CPU was not recorded, so
+  whether the two ran on different CPUs is not known. The two runs were on
+  commits of this repository that differ only in the workflow and this ADR
+  (`e1897af`, `4532564`). The fifth and sixth local runs had the same
+  signatures on the 38 lines both listed, and differed in which lines were
+  listed (`packagegroup-core-standalone-sdk-target` only in the sixth, and
+  the task shown for `udev-extraconf`). The two container bundles'
+  signatures differ between the author's host and GitHub in every run
+  compared. None of these comparisons held everything else fixed: the
+  commit, the paths and the host changed together.
 - Private vulnerability reporting has to be switched on in the repository's
   settings for SECURITY.md to be true.
 
