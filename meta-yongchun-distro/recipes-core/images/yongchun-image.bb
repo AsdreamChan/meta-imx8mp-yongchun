@@ -52,6 +52,17 @@ IMAGE_INSTALL += "yongchun-mark-good"
 # in yongchun-distro.conf, the data partition's device in the machine conf. /data is the mount point the preinit uses; it has to
 # exist in the image, because the preinit is told not to remount the root
 # writable to create it (OVERLAYFS_ETC_CREATE_MOUNT_DIRS = "0").
+#
+# One setting is here instead: the preinit goes to /sbin/preinit and leaves
+# /sbin/init alone. With the class default, overlayfs-etc conflicts with
+# package-management (IMAGE_FEATURES_CONFLICTS_overlayfs-etc,
+# meta/classes-recipe/overlayfs-etc.bbclass:35 at oe-core 42fa856), and
+# image.bbclass stops the whole parse on it, not just this image. Set in the
+# distro conf, it held only under yongchun-distro: yocto-check-layer parses
+# this layer under another distro, with kas/yongchun.yml's package-management,
+# and failed (2026-12-01). The kernel command line that calls /sbin/preinit
+# stays in yongchun-distro.conf (UBOOT_EXTLINUX_KERNEL_ARGS).
+OVERLAYFS_ETC_USE_ORIG_INIT_NAME = "0"
 IMAGE_FEATURES += "read-only-rootfs overlayfs-etc"
 ROOTFS_POSTPROCESS_COMMAND += "yongchun_data_mount_point"
 yongchun_data_mount_point () {
