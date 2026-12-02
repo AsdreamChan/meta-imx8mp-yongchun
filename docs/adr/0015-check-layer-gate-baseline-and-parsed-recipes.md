@@ -28,7 +28,7 @@ things:
 
 | Where the change is | Tasks |
 |---|---|
-| `MACHINE` itself, in 20 recipes that are not this repository's (libvirt 66, optee-os-tadevkit 33, libbpf 31, depmodwrapper-cross 27, bpftool-native 12, ...) | 229 |
+| `MACHINE` itself, in 17 recipes that are not this repository's (libvirt 66, optee-os-tadevkit 33, libbpf 31, depmodwrapper-cross 27, bpftool-native 12, ...) | 229 |
 | A file this repository adds, through `SRC_URI` or a file checksum: swupdate 55, linux-imx 30, udev-extraconf 18 | 103 |
 | `packagegroup-core-standalone-sdk-target`: diffsigs finds both signatures and prints no difference | 1 |
 
