@@ -8,17 +8,22 @@ cannot pass with NXP's layers whatever this repository does:
   yocto-check-layer.bbclass. meta-freescale's merge-files skips a QA test
   the Yocto Project requires, and parsing stops there, before this
   repository's recipes are reached. It may fail only on recipes outside this
-  repository; the two rules it checks are checked here instead, on this
-  repository's files (no INSANE_SKIP, no [network] task flag).
+  repository; the two rules it checks are applied to this repository's
+  recipes by scripts/check-own-recipes.py instead (ADR-0015).
 - test_machine_signatures compares the tasks yongchun and
   imx8mp-lpddr4-frdm share. Recipes that build against the kernel differ
   between any two machines with different kernels. It may fail only on
-  recipes this repository neither provides nor appends, plus the ones in
-  KNOWN below.
+  recipes listed in scripts/check-layer-machine-baseline.txt (ADR-0015),
+  and only on recipes of this repository's that are also in KNOWN below.
 
-Every other test has to pass or be skipped.
+Every other test has to pass or be skipped. Output: "ok" for a test that
+passed or was skipped, "allowed" for one of the two above that failed the
+way it may, "FAIL" for anything else.
 
 Usage: check-layer-gate.py <yocto-check-layer output log> <repository>
+       check-layer-gate.py --listed <yocto-check-layer output log>
+         (prints the recipes test_machine_signatures listed, to update the
+         baseline file)
 
 Drafted by Claude.
 """
@@ -40,6 +45,9 @@ KNOWN = {
 }
 
 ALLOWED_TO_FAIL = {"test_world_inherit_class", "test_machine_signatures"}
+
+BASELINE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "check-layer-machine-baseline.txt")
 
 TEST = re.compile(r"^INFO: (test_\w+|setUpClass) \(")
 RESULT = re.compile(r"^INFO:  \.\.\. (ok|FAIL|ERROR|skipped.*)$")
@@ -90,21 +98,21 @@ def own_recipes(repo):
     return names
 
 
-def static_check(repo):
-    """The two rules of yocto-check-layer.bbclass, on this repository."""
-    problems = []
-    for layer in ("meta-yongchun-bsp", "meta-yongchun-distro"):
-        for root, _, files in os.walk(os.path.join(repo, layer)):
-            for f in files:
-                if not f.endswith((".bb", ".bbappend", ".inc", ".bbclass", ".conf")):
-                    continue
-                path = os.path.join(root, f)
-                with open(path, encoding="utf-8") as fh:
-                    for n, line in enumerate(fh, 1):
-                        code = line.split("#", 1)[0]
-                        if "INSANE_SKIP" in code or "[network]" in code:
-                            problems.append(f"{os.path.relpath(path, repo)}:{n}: {line.strip()}")
-    return problems
+def baseline():
+    """Return (expected recipes, optional recipes) from the baseline file."""
+    expected, optional = set(), set()
+    with open(BASELINE, encoding="utf-8") as f:
+        for line in f:
+            words = line.split("#", 1)[0].split()
+            if not words:
+                continue
+            (optional if words[1:2] == ["optional"] else expected).add(words[0])
+    return expected, optional
+
+
+def listed(detail):
+    """Recipes on the signature lines of test_machine_signatures."""
+    return {m.group(1) for m in map(SIG_LINE.match, detail) if m}
 
 
 def judge(test, result, detail, repo, own):
@@ -123,20 +131,36 @@ def judge(test, result, detail, repo, own):
         return True, "outside this repository: " + ", ".join(
             sorted(os.path.basename(p) for p in paths))
     # test_machine_signatures
-    recipes = {m.group(1) for m in map(SIG_LINE.match, detail) if m}
+    recipes = listed(detail)
     if not recipes:
         return False, "failed without naming a task"
     ours = recipes & own
     unknown = ours - set(KNOWN.get(test, ()))
     if unknown:
-        return False, "this repository: " + ", ".join(sorted(unknown))
-    note = f"{len(recipes)} recipes, none of this repository's"
+        return False, "this repository's, not in KNOWN: " + ", ".join(sorted(unknown))
+    expected, optional = baseline()
+    new = recipes - expected - optional
+    if new:
+        return False, ("not in the baseline, trace with "
+                       "scripts/trace-machine-signatures.py: " + ", ".join(sorted(new)))
+    note = f"{len(recipes)} recipes, all in the baseline"
     if ours:
-        note = f"{len(recipes)} recipes; known: " + ", ".join(sorted(ours))
+        note += "; this repository's, in KNOWN: " + ", ".join(sorted(ours))
+    gone = expected - recipes
+    if gone:
+        note += "; in the baseline but not listed: " + ", ".join(sorted(gone))
     return True, note
 
 
 def main():
+    if sys.argv[1] == "--listed":
+        with open(sys.argv[2], encoding="utf-8", errors="replace") as f:
+            results = parse(f.read())
+        for layer in results.values():
+            if "test_machine_signatures" in layer:
+                for r in sorted(listed(layer["test_machine_signatures"][1])):
+                    print(r)
+        return 0
     log_path, repo = sys.argv[1], os.path.realpath(sys.argv[2])
     with open(log_path, encoding="utf-8", errors="replace") as f:
         results = parse(f.read())
@@ -152,15 +176,8 @@ def main():
         for test, (result, detail) in sorted(tests.items()):
             passed, note = judge(test, result, detail, repo, own)
             ok &= passed
-            mark = "pass" if passed else "FAIL"
-            print(f"{mark}  {layer}  {test}: {result.split()[0]}" + (f" ({note})" if note else ""))
-
-    problems = static_check(repo)
-    for p in problems:
-        print(f"FAIL  INSANE_SKIP or [network] in this repository: {p}")
-    if not problems:
-        print("pass  no INSANE_SKIP or [network] in this repository")
-    ok &= not problems
+            mark = "FAIL" if not passed else ("ok" if not note else "allowed")
+            print(f"{mark:7s} {layer}  {test}: {result.split()[0]}" + (f" ({note})" if note else ""))
 
     print("check-layer: " + ("pass" if ok else "FAIL"))
     return 0 if ok else 1

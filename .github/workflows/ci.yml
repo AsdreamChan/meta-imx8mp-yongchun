@@ -76,6 +76,12 @@ jobs:
       - name: Parse (bitbake -p)
         run: kas shell kas/yongchun.yml -c "bitbake -p"
 
+      # The two rules of yocto-check-layer.bbclass, on this repository's
+      # recipes as parsed, which test_world_inherit_class does not reach
+      # (ADR-0015).
+      - name: This repository's recipes
+        run: kas shell kas/yongchun.yml -c "python3 $GITHUB_WORKSPACE/scripts/check-own-recipes.py $GITHUB_WORKSPACE"
+
       - name: yocto-check-layer
         run: kas shell kas/check-layer.yml -c "$GITHUB_WORKSPACE/scripts/check-layer.sh"
 

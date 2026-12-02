@@ -6,6 +6,7 @@ Accepted (2026-12-01). Drafted by Claude from oe-core and meta-freescale
 source at the versions `kas/yongchun.yml` pins and from kas 5.5. Run six
 times locally and three times on GitHub (pull request #10), with the
 results under Consequences; the checks under Verification are done.
+How the gate decides (the verdict under decision 3) is amended by ADR-0015.
 
 ## Context
 
@@ -27,7 +28,8 @@ What CI cannot do here:
   still short of the 140 GB above; whether `rm_work` would bring the build
   under it was not tried. The second and third runs' runners printed 4 CPUs
   (an Intel Xeon 6975P-C, then an AMD EPYC 9V74; 2 threads per core) and
-  15 GiB of memory with 3 GiB of swap, as GitHub's page says. A self-hosted runner or a paid larger runner would lift the limits;
+  15 GiB of memory with 3 GiB of swap, as GitHub's page says. A
+  self-hosted runner or a paid larger runner would lift the limits;
   not considered here.
 - **Anything on the board.** `tests/` (pytest over SSH, the serial console)
   needs the FRDM-IMX8MPLUS. Decided 2026-11-15: these are not part of the
