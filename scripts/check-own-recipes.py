@@ -17,8 +17,12 @@ add counts too:
 
 Same logic as openembedded-core
 meta/classes-global/yocto-check-layer.bbclass:17-57, plus the SSTATETASKS
-exception: that class runs on the recipe before sstate.bbclass sets the
-flag, this script after (inferred from the order; not checked).
+exception. That class needs none: its anonymous function runs before the
+one in sstate.bbclass that sets the flag, while this script reads the
+recipe after parsing has finished. Checked on the author's host
+(ADR-0015, Verification 4): with INHERIT=yocto-check-layer, can-demo
+parses with no finding, and a recipe with do_compile[network] = "1" gets
+"task do_compile has network enabled".
 
 Run inside a kas shell with kas/yongchun.yml:
     python3 scripts/check-own-recipes.py <meta-imx8mp-yongchun>

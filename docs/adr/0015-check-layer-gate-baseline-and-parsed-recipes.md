@@ -50,8 +50,15 @@ reported `[network]` tasks in all 14, but every one of them is a task in
 that they can fetch from sstate mirrors (openembedded-core
 `meta/classes-global/sstate.bbclass:158-159`; each task matched against the
 class that adds it to `SSTATETASKS`). The script now leaves those out.
-`yocto-check-layer.bbclass` does not trip over them, which suggests it
-runs before `sstate.bbclass` sets the flag; that order was not checked.
+`yocto-check-layer.bbclass` does not trip over them, although it has no
+exception for them (`meta/classes-global/yocto-check-layer.bbclass:32-57`):
+its anonymous function runs before the one in `sstate.bbclass` that sets the
+flag (`sstate.bbclass:134-160`). Bitbake runs a recipe's anonymous functions
+in the order they were parsed (bitbake `lib/bb/parse/ast.py:486-490`) and
+inherits the classes in `INHERIT` in their order (`lib/bb/cookerdata.py:492`);
+the `INHERIT=yocto-check-layer` that the tool passes in the environment comes
+before the `sstate` that `meta/conf/distro/defaultsetup.conf:18` appends.
+Verification 4 checks the result on a recipe.
 
 **`bpftool-native` was the one native recipe on the list.** Its
 `do_configure` depends on `MACHINE` through `EXTRA_OEMAKE`, which names
@@ -128,10 +135,23 @@ for meta-openembedded is a Backlog story; nothing changes here.
    `test_machine_signatures` (`39 recipes, all in the baseline`) and for
    `test_world_inherit_class` in both layers, `ok` for every other test,
    and `check-layer: pass`. Free disk at the end: 92 GB.
+4. The class itself, on the author's host (2026-12-02), in the environment
+   the tool gives it (`INHERIT=yocto-check-layer` through
+   `BB_ENV_PASSTHROUGH_ADDITIONS`), with `bitbake -e -b`: `can-demo`, whose
+   tasks in `SSTATETASKS` have `[network]` once parsing is done, printed no
+   QA issue and exited 0; a recipe whose only setting is
+   `do_compile[network] = "1"` printed
+   `QA Issue: task do_compile has network enabled` and exited 1; a recipe with
+   `INSANE_SKIP:${PN} = "debug-files"` printed
+   `Package skipcheck is skipping required QA tests. [debug-files]`, stopped
+   parsing and exited 1. In the same environment, `can-demo`'s `INHERIT`
+   starts with `yocto-check-layer`, and `sstate` comes later.
 
 ## References
 
 - ADR-0014: CI on pull requests.
 - bsp-scratch `sources/build-logs/cross/2026-12-02-1-bpftool-native-image.log`,
   `2026-12-02-1-bpftool-native-sig.log`, `2026-12-02-2-machine-sigs-all.log`,
-  `2026-12-02-3-own-recipes.log` and the scripts beside them.
+  `2026-12-02-3-own-recipes.log` and the scripts beside them;
+  `2026-12-02-check-layer-bbclass-vs-sstate-network.log` and
+  `2026-12-02-check-layer-anon-order.log` (Verification 4).
