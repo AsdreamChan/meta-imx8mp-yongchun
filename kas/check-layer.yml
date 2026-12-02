@@ -1,0 +1,42 @@
+# kas configuration for yocto-check-layer (ADR-0014).
+#
+# yocto-check-layer adds the layer under test to BBLAYERS itself, and skips
+# a layer that is already there (oe-core 42fa856,
+# scripts/yocto-check-layer:179-182). This file takes yongchun.yml and
+# leaves both layers of this repository out; the repository is still
+# checked out, so the script can point at the layers. MACHINE and DISTRO
+# fall back to the ones the two layers build on, because yongchun and
+# yongchun-distro are defined in the layers being left out.
+#
+# Run from the same kas work directory as yongchun.yml:
+#
+#   kas shell $L/kas/check-layer.yml -c "$L/scripts/check-layer.sh"
+#
+# No EULA file: meta-freescale checks ACCEPT_FSL_EULA in do_unpack
+# (classes/fsl-eula-unpack.bbclass:147-156 at 3949624), and
+# yocto-check-layer parses and computes signatures without running tasks.
+#
+# Drafted by Claude.
+
+header:
+  version: 23
+  includes:
+    - kas/yongchun.yml
+
+machine: imx8mp-lpddr4-frdm
+distro: fsl-imx-xwayland-minimal
+
+repos:
+  meta-imx8mp-yongchun:
+    layers:
+      meta-yongchun-bsp: disabled
+      meta-yongchun-distro: disabled
+
+local_conf_header:
+  check-layer: |
+    # yocto-check-layer computes signatures for "bitbake world", and world
+    # must schedule without the layers under test too. imx-ele-app
+    # (meta-nxp-demo-experience) needs imx-secure-enclave, which is not
+    # compatible with imx8mp-lpddr4-frdm, so world cannot be scheduled
+    # (first local run, 2026-12-01). Leave it out of world here only.
+    EXCLUDE_FROM_WORLD:pn-imx-ele-app = "1"

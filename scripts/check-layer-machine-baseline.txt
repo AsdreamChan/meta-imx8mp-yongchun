@@ -1,0 +1,66 @@
+# Recipes that test_machine_signatures is expected to list when yocto-check-layer
+# compares imx8mp-lpddr4-frdm with yongchun (ADR-0015). One recipe per line;
+# "optional" after the name: listed in some runs and not in others.
+#
+# The gate fails when the test lists a recipe that is not here, so that a new
+# difference between the two machines is looked at before it is accepted:
+# trace it with scripts/trace-machine-signatures.py, then add it here with its
+# cause, or fix it. Regenerate the list when the pinned commits in
+# kas/yongchun.yml change: scripts/check-layer-gate.py --listed <log>.
+#
+# Taken from the GitHub runs of 2026-12-01 (39 recipes, the same in runs 1, 3
+# and 4); causes from bitbake-diffsigs on the sixth local run and from
+# scripts/trace-machine-signatures.py on 2026-12-02 (all 333 differing tasks).
+# diffsigs follows one changed dependency per task, so a recipe can have
+# other causes too.
+
+# This repository's bbappends add files to tune-specific recipes (KNOWN in
+# the gate; Backlog story to move the files to a MACHINE_ARCH recipe)
+swupdate
+rescuegui
+swupdate-gui
+swupdategui-rs
+udev-extraconf
+
+# Build against linux-imx, whose SRC_URI this repository's bbappend extends
+imx-nxp-ara2
+kvmtool
+nnshark
+packagegroup-fsl-ml
+packagegroup-imx-ml
+
+# MACHINE itself, in the recipe or in a dependency; would differ between any
+# two machines
+alpine-oci-base
+alpine-xen-guest-bundle
+bcc
+bpftool-native
+bpftrace
+dpdk
+el2go-agent
+example-container-bundle
+gnome-boxes
+imx-gpu-sdk
+imx-gst1.0-plugin
+imx-test
+libvirt
+libvirt-dbus
+libvirt-glib
+libvmi
+multilayer-container-bundle
+oem-prov-app
+openssl
+packagegroup-imx-isp
+packagegroup-yocto-builder
+remote-container-bundle
+smw
+sysdig
+virt-manager
+virt-viewer
+xen
+xen-tools
+xvisor
+
+# bitbake-diffsigs finds both signatures and prints no difference; listed in
+# the sixth local run and by the trace tool, not in the other runs
+packagegroup-core-standalone-sdk-target optional

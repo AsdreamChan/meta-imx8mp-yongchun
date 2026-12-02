@@ -1,0 +1,98 @@
+# Parse the layers and run yocto-check-layer on every pull request (ADR-0014).
+#
+# Nothing here builds or needs the board: bitbake -p parses every recipe,
+# and yocto-check-layer parses and computes task signatures. The pytest and
+# serial console tests under tests/ need the board and stay manual.
+#
+# Drafted by Claude.
+
+name: ci
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same pull request makes the run in progress obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  layers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      # v4 of checkout and upload-artifact target Node.js 20, which the runner
+      # forces onto Node.js 24 with a deprecation warning (2026-12-01 runs).
+      # The v7 of both declare `using: node24` in action.yml (read
+      # 2026-12-02).
+      - uses: actions/checkout@v7
+
+      # kas clones the other repositories and creates build/ in its work
+      # directory, which must be outside this repository (kas/yongchun.yml).
+      - name: kas work directory
+        run: |
+          echo "KAS_WORK_DIR=$RUNNER_TEMP/kas-work" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/kas-work"
+
+      # What the runner had this time: GitHub's runner page is not what the
+      # first run's runner reported (ADR-0014).
+      - name: Runner
+        run: |
+          nproc
+          lscpu | grep -E '^(Model name|CPU\(s\)|Thread)'
+          free -h
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # The Ubuntu mirror the runner uses has been slow, and once dropped a
+      # connection mid-install (ADR-0014); apt retries each download.
+      - name: Host packages
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y build-essential chrpath cpio debianutils \
+            diffstat file gawk gcc git iputils-ping libacl1 liblz4-tool \
+            locales python3 python3-git python3-jinja2 python3-pexpect \
+            python3-pip python3-subunit socat texinfo unzip wget xz-utils zstd
+          sudo locale-gen en_US.UTF-8
+
+      # oe-core's sanity check refuses to run when unprivileged user
+      # namespaces are blocked (meta/classes-global/sanity.bbclass:489-511),
+      # which Ubuntu 24.04 does through AppArmor.
+      - name: Allow user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: kas
+        run: pipx install kas==5.5
+
+      - name: Check out the other layers
+        run: kas checkout kas/yongchun.yml
+
+      - name: Parse (bitbake -p)
+        run: kas shell kas/yongchun.yml -c "bitbake -p"
+
+      # The two rules of yocto-check-layer.bbclass, on this repository's
+      # recipes as parsed, which test_world_inherit_class does not reach
+      # (ADR-0015).
+      - name: This repository's recipes
+        run: kas shell kas/yongchun.yml -c "python3 $GITHUB_WORKSPACE/scripts/check-own-recipes.py $GITHUB_WORKSPACE"
+
+      - name: yocto-check-layer
+        run: kas shell kas/check-layer.yml -c "$GITHUB_WORKSPACE/scripts/check-layer.sh"
+
+      - name: Free disk at the end
+        if: always()
+        run: df -h /
+
+      - name: Keep the check-layer log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: check-layer-log
+          path: ${{ runner.temp }}/kas-work/build/check-layer.log
+          if-no-files-found: warn

@@ -24,12 +24,15 @@ header:
   version: 23
 
 machine: yongchun
-distro: yongchun
+distro: yongchun-distro
 target: yongchun-image
 
 repos:
-  # This repository: the layer is at its root.
+  # This repository: two layers, the BSP and the distro (ADR-0013).
   meta-imx8mp-yongchun:
+    layers:
+      meta-yongchun-bsp:
+      meta-yongchun-distro:
 
   bitbake:
     url: https://github.com/openembedded/bitbake
