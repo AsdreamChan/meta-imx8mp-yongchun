@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-02). Drafted by Claude. Amends decision 3 of ADR-0014
+Accepted (2026-12-02). Drafted by Claude. Amends decision 3 of ADR-0014
 (the verdict, how the gate decides); the rest of ADR-0014 stands. The
 three questions below were raised by the bsp-scratch wiki's review of the
 2026-12-01 runs and checked on 2026-12-02 on the author's host; the
@@ -103,9 +103,9 @@ for meta-openembedded is a Backlog story; nothing changes here.
 - The trace tool runs on the author's host only, and compares the two
   machines within one run, so differences between hosts do not enter it.
   Its result says which variable changed, not why a recipe reads it.
-- The recipe check adds a step that parses with the image's configuration,
-  which the parse step before it has cached; its cost on the runner is not
-  measured yet.
+- The recipe check adds a step that parses with the image's configuration;
+  on the runner it took 2 min 31 s, about as long as the parse step before
+  it (2 min 36 s). Whether it used that step's cache is not in its output.
 - The runner's hardware changes from run to run (an Intel Xeon 6975P-C, an
   AMD EPYC 9V74 and an Intel Xeon Platinum 8573C in three runs; the BSP
   layer's tests took 1904 s and 2364 s on the last two). Neither check
@@ -122,7 +122,12 @@ for meta-openembedded is a Backlog story; nothing changes here.
 2. The gate on the logs of the sixth local run and of the fourth GitHub
    run: `check-layer: pass`; with a recipe removed from the baseline, it
    fails and names that recipe (checked by Claude in the cloud).
-3. The next run on GitHub, with the new step.
+3. The first GitHub run with the new step (2026-12-02, the merge of
+   `680af9e`; Intel Xeon 6975P-C, 61 min 17 s): the recipe step printed
+   `14 recipes checked, 0 with a finding`; the gate printed `allowed` for
+   `test_machine_signatures` (`39 recipes, all in the baseline`) and for
+   `test_world_inherit_class` in both layers, `ok` for every other test,
+   and `check-layer: pass`. Free disk at the end: 92 GB.
 
 ## References
 
