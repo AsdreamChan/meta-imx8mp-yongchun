@@ -79,6 +79,28 @@ scratch repository; only the notes from that phase land here, under `docs/`.
 
 ## Quick start
 
+### Prerequisites
+
+`.github/workflows/ci.yml` sets up a clean Ubuntu 24.04 host for the CI, and
+its steps are the list to follow; this section only says which ones and why,
+so the list lives in one place.
+
+- **Host packages**: the `Host packages` step, an `apt-get install` of the
+  packages bitbake and oe-core need, then `locale-gen en_US.UTF-8`.
+- **Unprivileged user namespaces**: the `Allow user namespaces` step.
+  oe-core's sanity check refuses to run without them
+  (`meta/classes-global/sanity.bbclass:489-511`), and Ubuntu 24.04 blocks
+  them through AppArmor.
+- **kas 5.5**: the `kas` step, `pipx install kas==5.5`. The configuration in
+  `kas/` is tested with that version only.
+- **Disk and memory**: see "A first build is long" below; the parallelism in
+  `kas/local.yml` is what keeps memory in check.
+
+The author builds on WSL2 with Ubuntu 24.04; CI runs on GitHub's
+`ubuntu-24.04` runner. Other distributions have not been tried.
+
+### Build
+
 The build environment is described in `kas/`
 ([ADR-0009](docs/adr/0009-kas-instead-of-repo.md)). kas clones the other 17
 repositories at pinned commits and writes the build configuration. Run it from
