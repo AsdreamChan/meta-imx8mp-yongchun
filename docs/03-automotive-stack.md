@@ -112,16 +112,18 @@ echo 22 F1 90 | isotpsend -s 7E0 -d 7E8 can0
 # build host, from tests/ (see tests/uds/README.md)
 sudo modprobe vcan && sudo modprobe can-isotp
 sudo ip link add dev vcan0 type vcan && sudo ip link set vcan0 up
-gcc -Wall -Wextra -o /tmp/uds-server ../recipes-examples/uds-server/files/uds-server.c
+gcc -Wall -Wextra -o /tmp/uds-server ../meta-yongchun-distro/recipes-examples/uds-server/files/uds-server.c
 UDS_SERVER=/tmp/uds-server uv run pytest uds -v
 ```
 
 ## References
 
-- Layer: `recipes-kernel/linux/linux-imx_%.bbappend` and the fragments
-  `can-isotp.cfg`, `can-usb.cfg`, `can-vcan.cfg`;
-  `recipes-examples/can-demo/`; `recipes-examples/uds-server/`;
-  `tests/uds/`; `recipes-core/images/yongchun-image.bb`
+- Layers: the kernel fragments `can-usb.cfg` in
+  `meta-yongchun-bsp/recipes-kernel/linux/linux-imx/`, and `can-isotp.cfg` and
+  `can-vcan.cfg` in `meta-yongchun-distro/dynamic-layers/fsl-bsp-release/recipes-kernel/linux/linux-imx/`;
+  `meta-yongchun-distro/recipes-examples/can-demo/`;
+  `meta-yongchun-distro/recipes-examples/uds-server/`; `tests/uds/`;
+  `meta-yongchun-distro/recipes-core/images/yongchun-image.bb`
 - Kernel (linux-imx, the board's tree): `net/can/isotp.c`,
   `include/uapi/linux/can/isotp.h`
 - Kernel (mainline v6.18): `net/can/af_can.c`, `net/can/raw.c`,
