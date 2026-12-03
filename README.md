@@ -88,6 +88,8 @@ directory.
 ```bash
 git clone https://github.com/AsdreamChan/meta-imx8mp-yongchun.git
 cp meta-imx8mp-yongchun/kas/local.yml.example meta-imx8mp-yongchun/kas/local.yml
+# make the key that signs updates and put its paths in kas/local.yml:
+# the commands are in the comments of kas/local.yml.example
 
 mkdir kas-work && cd kas-work
 L=../meta-imx8mp-yongchun
@@ -109,6 +111,24 @@ with a `.wic.bmap` next to it.
   they multiply — on a sixteen-core machine that is up to 256 concurrent
   compiler processes, which is enough to exhaust 31 GB of RAM while
   `rust-native`, `clang-native`, `qtbase`, `boost` and `gcc` compile together.
+  It also gives the paths of the key that signs `.swu` files
+  ([ADR-0011](docs/adr/0011-ab-updates-with-swupdate.md)); without them the
+  build stops in swupdate's `do_install` with
+  `SWUPDATE_PUBLIC_KEY is not set: see kas/local.yml.example`.
+- **After a pull, compare `kas/local.yml` with the example.** Git does not
+  touch your copy, so a setting added to `kas/local.yml.example` reaches the
+  build only when you copy it over: the signing key arrived in week 11, and a
+  `local.yml` made in week 10 stops at the error above.
+
+  The settings sit in named blocks under `local_conf_header`, so comparing the
+  block names shows what is missing without the noise of comments and paths:
+
+  ```bash
+  diff <(grep -o '^  [a-z-]*:' $L/kas/local.yml.example) <(grep -o '^  [a-z-]*:' $L/kas/local.yml)
+  ```
+
+  A line starting with `<` is a block your copy lacks; one starting with `>` is
+  a block of your own.
 - **A first build is long.** On the author's machine (WSL2, 16 threads, 25 GB
   RAM and 32 GB swap, kas 5.5) it took 490 minutes including downloads, and
   left 120 GB in `build/tmp`, 7.8 GB in `sstate-cache` and 12 GB in
