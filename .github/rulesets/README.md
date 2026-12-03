@@ -10,6 +10,7 @@ ruleset on GitHub, export it again over the file.
 |---|---|---|---|
 | `main-protect-history.json` | the default branch | no deletion, no force push | nobody, the owner included |
 | `main-via-pull-request.json` | the default branch | changes through a pull request; no approval and no status check required | repository admins, always |
+| `tags-keep-milestones.json` | tags matching `v*` | no deletion, no update: a tag stays on the commit it was made on; creating one is allowed | nobody, the owner included |
 
 They are two rulesets because a bypass covers every rule in its ruleset: the
 owner may push past the pull request rule, but not force-push or delete `main`.
