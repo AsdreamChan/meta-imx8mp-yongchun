@@ -1,0 +1,25 @@
+{
+  "id": 28656012,
+  "name": "main-protect-history",
+  "target": "branch",
+  "source_type": "Repository",
+  "source": "AsdreamChan/meta-imx8mp-yongchun",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "~DEFAULT_BRANCH"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    }
+  ],
+  "bypass_actors": []
+}

@@ -1,0 +1,25 @@
+{
+  "id": 28669141,
+  "name": "tags-keep-milestones",
+  "target": "tag",
+  "source_type": "Repository",
+  "source": "AsdreamChan/meta-imx8mp-yongchun",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "refs/tags/v*"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "update"
+    }
+  ],
+  "bypass_actors": []
+}

@@ -63,7 +63,7 @@ Linux, kernel start → (s):
 
 | Change | Commit | Effect |
 |---|---|---|
-| Leave the NXP Wi-Fi driver (moal) and its firmware out of the image; load `caam_jr` from `modules-load.d` | `6d22c1c` `conf/machine/yongchun.conf` | `crng init done` 1.6–1.7 s earlier in every boot. Serial getty 0.23 s earlier, which is inside the 0.3 s spread between boots |
+| Leave the NXP Wi-Fi driver (moal) and its firmware out of the image; load `caam_jr` from `modules-load.d` | `6d22c1c` `meta-yongchun-bsp/conf/machine/yongchun.conf` | `crng init done` 1.6–1.7 s earlier in every boot. Serial getty 0.23 s earlier, which is inside the 0.3 s spread between boots |
 | U-Boot: autoboot delay 5 s → 1 s; scan the SD card first; `bootmeths=extlinux` | `2e40266` (ADR-0008) | 5.94 s off the firmware part |
 
 **Wi-Fi and the CRNG.** The board is headless and uses Ethernet. With moal,
@@ -130,11 +130,11 @@ ADR-0011.
 
 | Part | What it does | Where |
 |---|---|---|
-| SD card | GPT: bootA, rootA, bootB, rootB, data; imx-boot raw at 32 KiB; two copies of the U-Boot environment at 7 MiB | `files/wic/yongchun-ab.wks.in` |
-| U-Boot | `bootslot` (`dualA` or `dualB`) picks the boot partition; `sysboot` reads that slot's `extlinux.conf`, whose `root=` comes from the environment. Boot counting with `bootlimit=3` and `altbootcmd` | `recipes-bsp/u-boot/u-boot-imx/0005-*.patch`, `fw_env.config` |
-| `.swu` | `sw-description` and its signature, a FAT image of the boot partition, the ext4 root, both gzipped with a sha256 each | `recipes-core/images/yongchun-update.bb`, `recipes-bsp/yongchun-bootfs/` |
-| SWUpdate | Checks the signature, writes both images into the slot that is not running, then sets `bootslot` to it, `upgrade_available=1`, `bootcount=0`. Does not reboot | `recipes-support/swupdate/` |
-| `yongchun-mark-good` | Late in boot, clears `upgrade_available` and `bootcount`: the slot is kept | `recipes-support/yongchun-mark-good/` |
+| SD card | GPT: bootA, rootA, bootB, rootB, data; imx-boot raw at 32 KiB; two copies of the U-Boot environment at 7 MiB | `meta-yongchun-bsp/files/wic/yongchun-ab.wks.in` |
+| U-Boot | `bootslot` (`dualA` or `dualB`) picks the boot partition; `sysboot` reads that slot's `extlinux.conf`, whose `root=` comes from the environment. Boot counting with `bootlimit=3` and `altbootcmd` | `meta-yongchun-bsp/recipes-bsp/u-boot/u-boot-imx/0005-*.patch`, `fw_env.config` |
+| `.swu` | `sw-description` and its signature, a FAT image of the boot partition, the ext4 root, both gzipped with a sha256 each | `meta-yongchun-distro/recipes-core/images/yongchun-update.bb`, `meta-yongchun-distro/recipes-bsp/yongchun-bootfs/` |
+| SWUpdate | Checks the signature, writes both images into the slot that is not running, then sets `bootslot` to it, `upgrade_available=1`, `bootcount=0`. Does not reboot | `meta-yongchun-distro/recipes-support/swupdate/` (signature); `meta-yongchun-bsp/dynamic-layers/swupdate/recipes-support/swupdate/` (slot) |
+| `yongchun-mark-good` | Late in boot, clears `upgrade_available` and `bootcount`: the slot is kept | `meta-yongchun-distro/recipes-support/yongchun-mark-good/` |
 
 - **Which slot to write** comes from the device mounted at `/`
   (`/dev/mmcblk1p2` is A), not from `bootslot`: `bootslot` is the slot U-Boot
@@ -241,8 +241,8 @@ alternatives are in ADR-0012.
 | Kernel command line | `ro`, so the root is never mounted writable, and `init=/sbin/preinit` | `UBOOT_EXTLINUX_KERNEL_ARGS`, machine conf |
 | `/sbin/preinit` | As PID 1: mounts `mmcblk1p5` at `/data`, mounts `/etc` as an overlay with its upper layer in `/data/overlay-etc/upper`, then execs `/sbin/init` | `overlayfs-etc` (oe-core), `OVERLAYFS_ETC_*` in the machine conf |
 | volatile-binds | Mounts `/var/lib` and the others as overlays whose upper layer is in `/var/volatile`, a tmpfs | oe-core, with `read-only-rootfs` |
-| Kernel | `CONFIG_OVERLAY_FS=y`, built in | `recipes-kernel/linux/linux-imx/overlayfs.cfg` |
-| Image | `IMAGE_FEATURES += "read-only-rootfs overlayfs-etc"`; `/data` created in the root as the mount point | `recipes-core/images/yongchun-image.bb` |
+| Kernel | `CONFIG_OVERLAY_FS=y`, built in | `meta-yongchun-distro/dynamic-layers/fsl-bsp-release/recipes-kernel/linux/linux-imx/overlayfs.cfg` |
+| Image | `IMAGE_FEATURES += "read-only-rootfs overlayfs-etc"`; `/data` created in the root as the mount point | `meta-yongchun-distro/recipes-core/images/yongchun-image.bb` |
 
 - **Both slots share the upper layer of `/etc`.** SSH host keys, the machine
   ID and any configuration written at run time survive an update. The cost: a
@@ -280,6 +280,26 @@ alternatives are in ADR-0012.
 
 - **Changing a file through an update** when that file is already in the upper
   layer of `/etc`: the image's version stays hidden. Not tried, and nothing
+  handles it.
+- **`ld.so.cache` is one such file already.** The image carries no
+  `/etc/.updated`, so on its first boot systemd runs `ldconfig.service` and
+  `systemd-update-done.service` ("Rebuild Dynamic Linker Cache", "Update is
+  Completed" on the console). Both write into the upper layer: `ld.so.cache`,
+  and `.updated` with the same timestamp as `/usr` (2011-04-05 on the
+  board). Later boots, an update included, skip `ldconfig.service`
+  (`ConditionNeedsUpdate=|/etc was not met`), so the cache from that first boot
+  keeps hiding the image's. Seen on both cards on 2026-11-30. Nothing breaks
+  yet: both caches list the same 404 libraries, one under `/usr/lib` and the
+  other under `/lib`. It goes stale once the libraries change. Planned, not
+  done: drop the `ldconfig` distro feature, so the cache comes only from the
+  build.
+- **When the data partition does not mount, the board boots anyway.** The
+  preinit prints `PREINIT: Mounting </data> failed!` and starts init; `/etc`
+  is then read-only, the machine ID is a transient one, and sshd cannot save
+  its host keys (`Saving key "/etc/ssh/ssh_host_ecdsa_key.tmp" failed:
+  Read-only file system`), so SSH does not come up and only the serial
+  console shows why. Seen on 2026-11-30, when the end of the image had not
+  been written to a card and the data partition held no ext4 file system. Nothing
   handles it.
 - **A rollback** and **a power cut during an update** were not tried with the
   read-only root.
@@ -319,7 +339,8 @@ dmesg | grep -E "EXT4-fs \(mmcblk1p[245]\)"
   `meta/classes-recipe/rootfs-postcommands.bbclass`,
   `meta/recipes-core/volatile-binds/`
 - bsp-scratch `sources/build-logs/imx8mp/2026-11-27-read-only-root-overlayfs-etc.md`
-  and its addendum
+  and its addendum; `2026-11-30-ld-so-cache-in-etc-overlay.md` and
+  `2026-11-30-layer-split-build-and-board.md` (§3) for the two limits above
 
 ## Secure boot
 

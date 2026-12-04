@@ -5,7 +5,7 @@ and how each was checked against the hardware rather than against the source.
 
 - Kernel: NXP `linux-imx`, tag `lf-6.18.20-2.0.0`
 - Board: FRDM-IMX8MPLUS, `imx8mp-frdm.dts`
-- Changes, carried as patches in `recipes-kernel/linux/linux-imx/`:
+- Changes, carried as patches in `meta-yongchun-bsp/recipes-kernel/linux/linux-imx/`:
 
 | Patch | Change |
 |---|---|
